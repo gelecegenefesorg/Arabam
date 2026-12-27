@@ -1,0 +1,78 @@
+<!doctype html><html lang="az"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Arabam</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mapillary-js@4.1.2/dist/mapillary.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#111;color:#fff;font:15px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#v,#m{position:fixed;inset:0}#m{z-index:20}
+button{background:#10233add;color:#fff;border:1px solid #fff;border-radius:10px;padding:9px 13px;font-size:15px;touch-action:none}
+#top{position:fixed;top:10px;right:10px;z-index:30;display:flex;gap:8px}
+#msg{position:fixed;top:60px;left:15%;right:15%;z-index:30;background:#10233aee;border-radius:10px;padding:10px;text-align:center}
+#key{position:fixed;top:120px;left:12%;right:12%;z-index:30;display:flex;gap:8px}#key input{flex:1;min-width:0}
+.c{position:fixed;z-index:10;width:74px;height:74px;border-radius:50%;font-size:26px;bottom:24px}
+#L{left:14px}#R{left:100px}#G{right:14px;background:#1d8a4add}#B{right:100px;background:#b3362ddd}
+#hood{position:fixed;bottom:0;left:22%;width:56%;height:16%;z-index:5;pointer-events:none}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="v"></div>
+<svg id="hood" viewBox="0 0 100 30" preserveAspectRatio="none"><path fill="#f4f5f3" d="M0 30L12 9Q50 0 88 9L100 30Z"/><path fill="none" stroke="#b9c0c6" d="M27 30L33 7M73 30L67 7"/></svg>
+<button class="c" id="L">◀</button><button class="c" id="R">▶</button><button class="c" id="B">▼</button><button class="c" id="G">▲</button>
+<div id="m"></div>
+<div id="top"><button id="p">Xəritə</button><button id="t">Açar</button><button id="x">✕ Çıxış</button></div>
+<div id="msg"></div>
+<div id="key" hidden><input id="inp" placeholder="Mapillary token (MLY|...)"><button id="ok">Saxla</button></div>
+<script src="https://cdn.jsdelivr.net/npm/mapillary-js@4.1.2/dist/mapillary.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+// ↓↓↓ TOKENİ YALNIZ BURAYA, DIRNAQLARIN ARASINA YAZIN ↓↓↓
+const TOKEN='BURAYA_TOKEN';
+let token=TOKEN.startsWith('MLY|')?TOKEN:'',viewer=null,busy=false;
+try{token=token||localStorage.getItem('mly')||''}catch(e){}
+const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
+const ask=()=>{$('key').hidden=false;say('Mapillary tokeninizi daxil edin.')};
+const map=L.map('m',{zoomControl:false}).setView([40.3795,49.8838],15);
+L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri'}).addTo(map);
+
+async function start(lat,lon){
+ if(!token)return ask();
+ say('Şəkil axtarılır...');
+ try{
+  const d=0.0015,u='https://graph.mapillary.com/images?access_token='+encodeURIComponent(token)+
+   '&fields=id,computed_geometry&limit=200&bbox='+[lon-d,lat-d,lon+d,lat+d].join(',');
+  const r=await fetch(u),j=await r.json();
+  if(j.error){ask();return say('Mapillary xətası: '+j.error.message)}
+  const far=i=>{const c=i.computed_geometry?.coordinates;return c?Math.hypot((c[0]-lon)*0.76,c[1]-lat):1};
+  const best=j.data.sort((a,b)=>far(a)-far(b))[0];
+  if(!best)return say('Burada şəkil yoxdur. Başqa küçəyə toxunun.');
+  $('m').hidden=true;
+  if(!viewer){viewer=new mapillary.Viewer({accessToken:token,container:'v',imageId:best.id,component:{cover:false,sequence:false}})}
+  else await viewer.moveTo(best.id);
+  say('');
+ }catch(e){console.error(e);say('Alınmadı. İnterneti və tokeni yoxlayın.')}
+}
+map.on('click',e=>start(e.latlng.lat,e.latlng.lng));
+
+async function move(...dirs){
+ if(busy||!viewer)return;busy=true;
+ let ok=false;
+ for(const d of dirs){try{await viewer.moveDir(mapillary.NavigationDirection[d]);ok=true;break}catch(e){}}
+ say(ok?'':'Bu istiqamətdə yol yoxdur.');busy=false;
+}
+function hold(id,dirs){const b=$(id);let timer;
+ const stop=()=>clearInterval(timer);
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);stop();move(...dirs);timer=setInterval(()=>move(...dirs),450)};
+ b.onpointerup=b.onpointercancel=b.onlostpointercapture=stop;b.oncontextmenu=e=>e.preventDefault();
+}
+hold('G',['Next','StepForward']);hold('B',['Prev','StepBackward']);
+$('L').onclick=()=>move('TurnLeft','StepLeft');$('R').onclick=()=>move('TurnRight','StepRight');
+$('p').onclick=()=>{$('m').hidden=!$('m').hidden;map.invalidateSize();if(viewer)viewer.resize()};
+$('t').onclick=()=>$('key').hidden=!$('key').hidden;
+$('ok').onclick=()=>{token=$('inp').value.trim();try{localStorage.setItem('mly',token)}catch(e){}
+ $('key').hidden=true;if(viewer){viewer.remove();viewer=null;$('m').hidden=false}say('Xəritədə küçəyə toxunun.')};
+$('x').onclick=()=>window.Android?Android.exit():window.close();
+if(TOKEN.startsWith('MLY|'))$('t').hidden=true;
+if(!window.Android)$('x').hidden=true;
+if(token)say('Xəritədə küçəyə toxunun.');else ask();
+</script></body></html>
