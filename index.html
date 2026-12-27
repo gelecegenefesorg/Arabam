@@ -27,7 +27,7 @@ button{background:#10233add;color:#fff;border:1px solid #fff;border-radius:10px;
 <script>
 const $=id=>document.getElementById(id);
 // ↓↓↓ TOKENİ YALNIZ BURAYA, DIRNAQLARIN ARASINA YAZIN ↓↓↓
-const TOKEN='BURAYA_TOKEN';
+const TOKEN='MLY|29587588420868850|4b895c9831fbb5fae485181c55e25918';
 let token=TOKEN.startsWith('MLY|')?TOKEN:'',viewer=null,busy=false;
 try{token=token||localStorage.getItem('mly')||''}catch(e){}
 const say=t=>{$('msg').textContent=t;$('msg').hidden=!t};
