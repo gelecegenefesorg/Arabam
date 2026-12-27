@@ -47,7 +47,7 @@ async function start(lat,lon){
   const best=j.data.sort((a,b)=>far(a)-far(b))[0];
   if(!best)return say('Burada şəkil yoxdur. Başqa küçəyə toxunun.');
   $('m').hidden=true;
-  if(!viewer){viewer=new mapillary.Viewer({accessToken:token,container:'v',imageId:best.id,component:{cover:false,sequence:false}})}
+  if(!viewer){viewer=new mapillary.Viewer({accessToken:token,container:'v',imageId:best.id,imageTiling:false,component:{cover:false,sequence:false,direction:false,zoom:false,bearing:false}});viewer.setTransitionMode(mapillary.TransitionMode.Instantaneous)}
   else await viewer.moveTo(best.id);
   say('');
  }catch(e){console.error(e);say('Alınmadı. İnterneti və tokeni yoxlayın.')}
